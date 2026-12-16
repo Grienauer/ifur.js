@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="author" content="Nico Grienauer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iFur.js Demo</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; gap: 24px;
+         background: #1b1d21; font-family: system-ui, sans-serif; color: #ccd; }
+  .row { display: flex; gap: 56px; flex-wrap: wrap; justify-content: center; }
+  .box { width: 340px; height: 240px; border-radius: 18px;
+         touch-action: none; }
+  .round { width: 240px; height: 240px; border-radius: 50%; }
+  p { margin: 0; opacity: .7; text-align: center; }
+  .controls { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 44px; }
+  .controls button { font: inherit; font-size: 14px; color: #ccd; background: #2a2d33;
+         border: 1px solid #3a3e46; border-radius: 999px; padding: 7px 14px; cursor: pointer; }
+  .controls button[aria-pressed="true"] { background: #7d8a9b; color: #111; border-color: #7d8a9b; }
+  footer { position: fixed; bottom: 16px; left: 0; right: 0; text-align: center;
+           font-size: 13px; opacity: .5; }
+  footer a { color: inherit; }
+</style>
+</head>
+<body>
+  <div>
+    <div class="controls" role="group" aria-label="Ansicht">
+      <button data-view="lying" aria-pressed="true">Liegend</button>
+      <button data-view="hanging" aria-pressed="false">Hängend</button>
+      <button data-view="top" aria-pressed="false">Von oben</button>
+    </div>
+    <div class="row">
+      <div class="box" id="a"></div>
+      <div class="box round" id="b"></div>
+    </div>
+    <p style="margin-top:44px">Drüberstreichen · Fenster verschieben oder schütteln · am Handy kippen</p>
+  </div>
+  <footer>iFur.js © 2026 <a href="https://grienauer.com">Nico Grienauer</a> · MIT License</footer>
+  <script src="ifur.js"></script>
+  <script>
+    var furs = [
+      iFur(document.getElementById('a')),
+      iFur(document.getElementById('b'), { color: '#c8834a', angle: 60, length: 20 })
+    ];
+
+    document.querySelectorAll('[data-view]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        document.querySelectorAll('[data-view]').forEach(function (b) {
+          b.setAttribute('aria-pressed', b === btn);
+        });
+        furs.forEach(function (f) { f.set({ view: btn.dataset.view }); });
+      });
+    });
+  </script>
+</body>
+</html>
