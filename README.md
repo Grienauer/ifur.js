@@ -27,6 +27,7 @@ Run your mouse or finger over it and the hair bends, wobbles and stays a little 
 - 💤 **Zero idle cost.** Rendering stops when nothing moves.
 - 👀 **Three views.** Fur lying flat, hanging on a wall, or seen from straight above with the hair standing up.
 - 📲 **Device motion.** On phones and tablets the hair hangs toward the real ground, swings when you move and gets tousled when you shake.
+- 🌱 **Growing fur.** Optionally start with bare skin and let the hair sprout on load.
 - 🪟 **Window motion.** On desktop the hair swings when you drag the browser window, and shaking the window tousles it.
 - ♿ **Respects reduced motion.** It follows the OS setting automatically.
 - 📦 **Tiny.** One file, no dependencies, about 8 KB gzipped.
@@ -91,6 +92,9 @@ iFur(element, {
 | `sway`      | `1`       | How much the hair swings when the device moves. |
 | `shake`     | `true`    | Shaking the device or the browser window tousles the fur. |
 | `windowMotion` | `true` | Moving the browser window swings the hair (desktop). |
+| `grow`      | `false`   | On load, show bare skin first and let the hair grow. See [Growing fur](#growing-fur). |
+| `growDuration` | `2600` | Time in ms until the fur is fully grown. |
+| `skin`      | `#d9a99b` | Skin color under the fur, visible while it grows. |
 | `reducedMotion` | `'gentle'` | What happens when the user prefers reduced motion: `'gentle'`, `'static'` or `'ignore'`. See [Reduced motion](#reduced-motion). |
 
 Global defaults live in `iFur.defaults`, so you can change them once for every instance:
@@ -107,8 +111,19 @@ iFur.defaults.color = '#2b2b2e';   // every fur is black from now on
 const fur = iFur(el);
 
 fur.set({ color: '#f1e6d6', length: 24 });  // change options live
+fur.grow();                                 // replay the growing animation
 fur.destroy();                              // remove fur and all listeners
 ```
+
+## Growing fur
+
+```js
+iFur(el, { grow: true });
+```
+
+The element first shows bare, slightly mottled skin with tiny follicles. Then the hair sprouts, patch by patch, and grows to full length while the undercoat thickens. Change the timing with `growDuration` and the skin color with `skin`. Call `fur.grow()` to replay it at any time.
+
+With reduced motion enabled, the animation is skipped and the finished fur appears right away.
 
 ## Views
 

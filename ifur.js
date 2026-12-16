@@ -36,6 +36,9 @@
     sway: 1,            // how much the hair swings when the device moves
     shake: true,        // shaking the device (or browser window) tousles the fur
     windowMotion: true, // moving the browser window swings the hair (desktop)
+    grow: false,        // on load, show bare skin first and let the hair grow
+    growDuration: 2600, // ms until the fur is fully grown
+    skin: '#d9a99b',    // skin color under the fur (visible while growing)
     reducedMotion: 'gentle' // when the user prefers reduced motion:
                         // 'gentle' (no wobble, no device motion, stroking still
                         // works) | 'static' (frozen) | 'ignore'
@@ -49,6 +52,8 @@
     var n = parseInt(h, 16);
     return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   }
+
+  function smooth(a, b, x) { var t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
 
   function rand(seed) { // deterministic hash noise
     var x = Math.sin(seed * 127.1 + 311.7) * 43758.5453;
@@ -206,6 +211,8 @@
     var dpr = 1, W = 0, H = 0, P = 0, gw = 0, gh = 0;
     var bend, vel, rest, hairs, tones = [], raf = 0;
     var under = document.createElement('canvas'); // soft undercoat, prerendered
+    var skinC = document.createElement('canvas');  // bare skin with follicles, for growing
+    var growStart = -1, growT = 1;                 // growT: 0 = bare skin … 1 = full fur
     var pointer = null;
     var Fx = 0, Fy = 0;              // smoothed gravity force on the hair
     var kickX = 0, kickY = 0;        // pending inertia kick (window movement)
@@ -268,6 +275,7 @@
         u.fill();
       }
       u.globalAlpha = 1;
+      var skinShape = shape;
       var probe = o.length * 0.9, dirs = [];
       for (var d = 0; d < 12; d++) dirs.push([Math.cos(d * Math.PI / 6), Math.sin(d * Math.PI / 6)]);
 
@@ -317,6 +325,38 @@
       }
       // sort by tone so each tone is one path (fast), dark first
       hairs.sort(function (a, b) { return a.tone - b.tone; });
+
+      // bare skin: the shape in skin color, a little mottled, with a tiny
+      // darker follicle at every hair root
+      skinC.width = canvas.width; skinC.height = canvas.height;
+      var sk = skinC.getContext('2d'), sc = hexToRgb(o.skin);
+      sk.setTransform(dpr, 0, 0, dpr, P * dpr, P * dpr);
+      sk.beginPath(); roundRect(sk, 0, 0, W, H, skinShape.radii, 0);
+      sk.fillStyle = o.skin; sk.fill();
+      sk.save(); sk.clip();
+      for (var b = 0; b < 40; b++) {                      // soft blotches
+        var bxp = rand(b + 50) * W, byp = rand(b + 80) * H, br = (0.08 + rand(b + 20) * 0.18) * Math.max(W, H);
+        var grd = sk.createRadialGradient(bxp, byp, 0, bxp, byp, br);
+        var dk = rand(b + 9) > 0.5 ? 1.06 : 0.92;
+        grd.addColorStop(0, 'rgba(' + sc.map(function (v) { return Math.min(255, Math.round(v * dk)); }).join(',') + ',0.35)');
+        grd.addColorStop(1, 'rgba(' + sc.join(',') + ',0)');
+        sk.fillStyle = grd; sk.fillRect(bxp - br, byp - br, br * 2, br * 2);
+      }
+      sk.restore();
+      sk.fillStyle = 'rgba(' + sc.map(function (v) { return Math.round(v * 0.62); }).join(',') + ',0.55)';
+      sk.beginPath();
+      for (var f = 0; f < hairs.length; f++) {
+        sk.moveTo(hairs[f].x + 0.55, hairs[f].y);
+        sk.arc(hairs[f].x, hairs[f].y, 0.55, 0, Math.PI * 2);
+      }
+      sk.fill();
+
+      // each hair starts growing a little later than its neighbours (patchy, natural)
+      for (var g = 0; g < hairs.length; g++) {
+        var hh = hairs[g];
+        hh.delay = 0.35 * (0.6 * rand(g + 33.3) +
+          0.4 * (0.5 + 0.25 * Math.sin(hh.x * 0.02 + hh.y * 0.013) + 0.25 * Math.sin(hh.y * 0.027 - hh.x * 0.009)));
+      }
       wake();
     }
 
@@ -436,7 +476,17 @@
     function draw() {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(under, 0, 0);
+      var growing = growT < 1;
+      if (growing) {
+        // skin color fades into the fur color while the hair grows
+        ctx.globalAlpha = smooth(0, 0.75, growT);
+        ctx.drawImage(under, 0, 0);
+        ctx.globalAlpha = 1 - smooth(0.1, 1, growT);
+        ctx.drawImage(skinC, 0, 0);
+        ctx.globalAlpha = 1;
+      } else {
+        ctx.drawImage(under, 0, 0);
+      }
       ctx.setTransform(dpr, 0, 0, dpr, P * dpr, P * dpr);
       ctx.lineCap = 'round';
       ctx.lineWidth = o.width;
@@ -457,6 +507,11 @@
         var L = top
           ? h.len * (0.16 + 0.84 * Math.pow(Math.min(1, m), 1.6)) // standing hair looks short
           : h.len * (1 - Math.min(0.35, Math.hypot(bx, by) * 0.15)); // bent hair lies flatter
+        if (growing) {
+          var gp = Math.min(1, Math.max(0, (growT - h.delay) / 0.65));
+          L *= gp * (1.6 - 0.6 * gp);                       // steady growth, slowing slightly at the end
+          if (L < 0.3) continue;
+        }
         var ux = dx / m, uy = dy / m;
         var tx = h.x + ux * L, ty = h.y + uy * L;
         var mx = h.gx + ux, my = h.gy + uy, mm = Math.hypot(mx, my) || 1; // curve leaves the root along the grain
@@ -469,12 +524,23 @@
       if (t >= 0) ctx.stroke();
     }
 
-    function frame() {
+    function frame(now) {
       raf = 0;
       var e = step();
+      if (growT < 1) {
+        if (growStart < 0) growStart = now;
+        growT = Math.min(1, (now - growStart) / Math.max(1, o.growDuration));
+        if (growT < 1) e += 1;
+      }
       draw();
       if (e > 0.02 || pointer) raf = requestAnimationFrame(frame);
       // otherwise: nothing moves → no CPU use until the next stroke
+    }
+
+    function startGrow() {
+      // reduced motion: skip the animation, show the finished fur
+      if (reduced() !== 'none') { growT = 1; wake(); return; }
+      growStart = -1; growT = 0; wake();
     }
 
     function wake() {
@@ -523,6 +589,7 @@
 
     buildTones();
     build();
+    if (o.grow) startGrow();
 
     return {
       set: function (opts) {
@@ -531,6 +598,7 @@
         buildTones();
         build();
       },
+      grow: startGrow,  // replay the growing animation
       destroy: function () {
         cancelAnimationFrame(raf);
         ro.disconnect();

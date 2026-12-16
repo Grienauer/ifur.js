@@ -28,6 +28,7 @@
       <button data-view="lying" aria-pressed="true">Liegend</button>
       <button data-view="hanging" aria-pressed="false">Hängend</button>
       <button data-view="top" aria-pressed="false">Von oben</button>
+      <button id="grow">🌱 Wachsen lassen</button>
     </div>
     <div class="row">
       <div class="box" id="a"></div>
@@ -39,8 +40,8 @@
   <script src="ifur.js"></script>
   <script>
     var furs = [
-      iFur(document.getElementById('a')),
-      iFur(document.getElementById('b'), { color: '#c8834a', angle: 60, length: 20 })
+      iFur(document.getElementById('a'), { grow: true }),
+      iFur(document.getElementById('b'), { color: '#c8834a', angle: 60, length: 20, grow: true })
     ];
 
     document.querySelectorAll('[data-view]').forEach(function (btn) {
@@ -50,6 +51,10 @@
         });
         furs.forEach(function (f) { f.set({ view: btn.dataset.view }); });
       });
+    });
+
+    document.getElementById('grow').addEventListener('click', function () {
+      furs.forEach(function (f) { f.grow(); });
     });
   </script>
 </body>
